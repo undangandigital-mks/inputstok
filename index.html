@@ -25,7 +25,9 @@
             border-radius: 12px;
             font-weight: 600;
             color: #64748b;
-            padding: 12px 20px;
+            padding: 10px 15px;
+            font-size: 0.9rem;
+            white-space: nowrap;
         }
         .nav-pills .nav-link.active {
             background-color: var(--primary);
@@ -60,6 +62,24 @@
             background: #f1f5f9;
         }
 
+        /* Gallery Mode Classes */
+        .product-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 15px;
+            overflow: hidden;
+            transition: transform 0.2s;
+            background: white;
+        }
+        .product-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+        }
+        .product-card img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+        }
+
         .type-selector {
             display: flex;
             gap: 10px;
@@ -78,6 +98,9 @@
         }
         .type-btn.active-in { border-color: var(--success); color: var(--success); background: #f0fdf4; }
         .type-btn.active-out { border-color: var(--danger); color: var(--danger); background: #fef2f2; }
+
+        .badge-in { background-color: #dcfce7; color: #166534; }
+        .badge-out { background-color: #fee2e2; color: #991b1b; }
 
         .loading-screen {
             position: fixed;
@@ -102,6 +125,11 @@
             border-radius: 12px;
             box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
         }
+
+        .table-responsive {
+            border-radius: 15px;
+            overflow: hidden;
+        }
     </style>
 </head>
 <body>
@@ -117,18 +145,31 @@
             <p class="text-muted">Inventory & Stock Management</p>
         </header>
 
-        <ul class="nav nav-pills mb-4 justify-content-center" id="pills-tab" role="tablist">
-            <li class="nav-item">
-                <button class="nav-link active" id="pills-transaksi-tab" data-bs-toggle="pill" data-bs-target="#pills-transaksi">
-                    <i data-lucide="arrow-left-right" class="me-2" size="18"></i>Transaksi Stok
-                </button>
-            </li>
-            <li class="nav-item">
-                <button class="nav-link" id="pills-katalog-tab" data-bs-toggle="pill" data-bs-target="#pills-katalog">
-                    <i data-lucide="plus-circle" class="me-2" size="18"></i>Input Data Baru
-                </button>
-            </li>
-        </ul>
+        <!-- Navigasi Utama -->
+        <div class="d-flex justify-content-center mb-4 overflow-auto pb-2">
+            <ul class="nav nav-pills flex-nowrap" id="pills-tab" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active" id="pills-transaksi-tab" data-bs-toggle="pill" data-bs-target="#pills-transaksi">
+                        <i data-lucide="arrow-left-right" class="me-1" size="16"></i>Transaksi
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="pills-stok-tab" data-bs-toggle="pill" data-bs-target="#pills-stok" onclick="renderStockData()">
+                        <i data-lucide="package" class="me-1" size="16"></i>Data Stok
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="pills-history-tab" data-bs-toggle="pill" data-bs-target="#pills-history" onclick="renderHistoryTable()">
+                        <i data-lucide="history" class="me-1" size="16"></i>Riwayat
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link" id="pills-katalog-tab" data-bs-toggle="pill" data-bs-target="#pills-katalog">
+                        <i data-lucide="plus-circle" class="me-1" size="16"></i>Produk Baru
+                    </button>
+                </li>
+            </ul>
+        </div>
 
         <div class="tab-content" id="pills-tabContent">
             
@@ -137,7 +178,7 @@
                 <div class="row g-4 justify-content-center">
                     <div class="col-lg-8">
                         <div class="card card-custom p-4">
-                            <h5 class="fw-bold mb-4">Input Barang Masuk / Keluar</h5>
+                            <h5 class="fw-bold mb-4 text-center">Input Barang Masuk / Keluar</h5>
                             
                             <div class="type-selector">
                                 <div id="btnIn" class="type-btn active-in" onclick="changeType('IN')">BARANG MASUK</div>
@@ -154,8 +195,7 @@
                             </div>
 
                             <div id="transactionList" class="mb-4">
-                                <p class="text-center text-muted small py-4" id="emptyMsg">Belum ada produk yang dipilih.</p>
-                                <!-- Item Transaksi Muncul Di Sini -->
+                                <p class="text-center text-muted small py-4">Belum ada produk yang dipilih.</p>
                             </div>
 
                             <div class="row g-3 mb-4">
@@ -177,7 +217,80 @@
                 </div>
             </div>
 
-            <!-- TAB 2: INPUT DATA BARU -->
+            <!-- TAB 2: DATA STOK -->
+            <div class="tab-pane fade" id="pills-stok">
+                <div class="card card-custom p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+                        <h5 class="fw-bold m-0">Katalog & Estimasi Stok</h5>
+                        <div class="d-flex gap-2">
+                            <button id="btnListView" class="btn btn-primary btn-sm" onclick="setStockView('list')">
+                                <i data-lucide="list" size="16" class="me-1"></i>Daftar
+                            </button>
+                            <button id="btnGridView" class="btn btn-outline-secondary btn-sm" onclick="setStockView('grid')">
+                                <i data-lucide="image" size="16" class="me-1"></i>Galeri Foto
+                            </button>
+                            <button class="btn btn-outline-primary btn-sm" onclick="fetchCatalog()">
+                                <i data-lucide="refresh-cw" size="16"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter Pencarian Data Stok -->
+                    <div class="mb-4">
+                        <div class="input-group">
+                            <span class="input-group-text bg-white border-end-0"><i data-lucide="search" size="16"></i></span>
+                            <input type="text" id="stockSearchInput" class="form-control border-start-0" placeholder="Cari nama produk di katalog..." oninput="handleStockSearch(this.value)">
+                        </div>
+                    </div>
+
+                    <!-- Tampilan Daftar (Default) -->
+                    <div id="stockListView" class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr class="small text-muted fw-bold">
+                                    <th>NAMA PRODUK</th>
+                                    <th>KATEGORI</th>
+                                    <th>HARGA</th>
+                                    <th class="text-center">AKSI</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stockTableBody">
+                                <!-- Data Katalog Di Sini -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Tampilan Galeri (Opsional) -->
+                    <div id="stockGridView" class="row g-3 hidden">
+                        <!-- Data Galeri Di Sini -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: RIWAYAT TRANSAKSI -->
+            <div class="tab-pane fade" id="pills-history">
+                <div class="card card-custom p-4">
+                    <h5 class="fw-bold mb-4">Riwayat Transaksi Terakhir</h5>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr class="small text-muted fw-bold">
+                                    <th>TANGGAL</th>
+                                    <th>TIPE</th>
+                                    <th>PRODUK</th>
+                                    <th>QTY</th>
+                                    <th>CATATAN</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTableBody">
+                                <tr><td colspan="5" class="text-center py-4">Belum ada data.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: INPUT DATA BARU -->
             <div class="tab-pane fade" id="pills-katalog">
                 <div class="row justify-content-center">
                     <div class="col-lg-6">
@@ -215,7 +328,6 @@
     </div>
 
     <script>
-        // Inisialisasi Supabase
         const SUPABASE_URL = "https://zqxeoveanevsvynptckm.supabase.co";
         const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxeGVvdmVhbmV2c3Z5bnB0Y2ttIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyNzUzODEsImV4cCI6MjA4OTg1MTM4MX0.eeIaytpW1wtWPJc2FbhufkDkhONUt9yypTZU4dTVmsM";
         const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -224,8 +336,11 @@
         const UPLOAD_PRESET = "katalogdanstok"; 
 
         let catalog = [];
+        let filteredCatalog = [];
         let cart = [];
+        let historyLogs = []; 
         let currentType = 'IN';
+        let stockViewMode = 'list';
 
         window.onload = () => {
             fetchCatalog();
@@ -239,10 +354,19 @@
                 const { data, error } = await _supabase.from('products').select('*').order('nama');
                 if (error) throw error;
                 catalog = data || [];
-                console.log("Katalog berhasil dimuat:", catalog.length, "item");
+                filteredCatalog = [...catalog];
+                renderStockData();
             } catch (err) {
-                console.error("Gagal memuat katalog:", err.message);
+                console.error("Error:", err.message);
             }
+        }
+
+        function handleStockSearch(val) {
+            const query = val.toLowerCase();
+            filteredCatalog = catalog.filter(p => 
+                (p.nama || p.name || "").toLowerCase().includes(query)
+            );
+            renderStockData();
         }
 
         function changeType(type) {
@@ -253,75 +377,128 @@
             if (btnOut) btnOut.className = `type-btn ${type === 'OUT' ? 'active-out' : ''}`;
         }
 
-        // PENCARIAN PRODUK
+        // KONTROL TAMPILAN STOK
+        function setStockView(mode) {
+            stockViewMode = mode;
+            const listContainer = document.getElementById('stockListView');
+            const gridContainer = document.getElementById('stockGridView');
+            const btnList = document.getElementById('btnListView');
+            const btnGrid = document.getElementById('btnGridView');
+
+            if (mode === 'list') {
+                listContainer.classList.remove('hidden');
+                gridContainer.classList.add('hidden');
+                btnList.className = "btn btn-primary btn-sm";
+                btnGrid.className = "btn btn-outline-secondary btn-sm";
+            } else {
+                listContainer.classList.add('hidden');
+                gridContainer.classList.remove('hidden');
+                btnList.className = "btn btn-outline-secondary btn-sm";
+                btnGrid.className = "btn btn-primary btn-sm";
+            }
+            renderStockData();
+        }
+
+        function renderStockData() {
+            if (stockViewMode === 'list') {
+                renderStockTable();
+            } else {
+                renderStockGrid();
+            }
+        }
+
+        function renderStockTable() {
+            const tbody = document.getElementById('stockTableBody');
+            if (!tbody) return;
+
+            if (filteredCatalog.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4">Produk tidak ditemukan</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filteredCatalog.map(p => `
+                <tr>
+                    <td>
+                        <div class="fw-bold">${p.nama || p.name}</div>
+                        <span class="text-muted" style="font-size: 10px;">ID: ${p.id}</span>
+                    </td>
+                    <td><span class="badge bg-light text-dark">${p.kategori}</span></td>
+                    <td class="fw-bold">Rp${parseInt(p.harga).toLocaleString()}</td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-outline-primary" onclick="addToCart('${p.id}'); switchTab('pills-transaksi-tab')">
+                            <i data-lucide="plus" size="14"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function renderStockGrid() {
+            const container = document.getElementById('stockGridView');
+            if (!container) return;
+
+            if (filteredCatalog.length === 0) {
+                container.innerHTML = '<div class="col-12 text-center py-4 text-muted">Produk tidak ditemukan</div>';
+                return;
+            }
+
+            container.innerHTML = filteredCatalog.map(p => {
+                const img = p.image ? p.image.split(',')[0] : "https://via.placeholder.com/300?text=No+Image";
+                return `
+                    <div class="col-6 col-md-4 col-lg-3">
+                        <div class="product-card card shadow-sm h-100">
+                            <img src="${img}" onerror="this.src='https://via.placeholder.com/300?text=Error+Load'">
+                            <div class="card-body p-2">
+                                <div class="fw-bold small text-truncate" title="${p.nama}">${p.nama || p.name}</div>
+                                <div class="text-primary fw-bold" style="font-size: 0.8rem;">Rp${parseInt(p.harga).toLocaleString()}</div>
+                                <button class="btn btn-primary btn-sm w-100 mt-2 py-1" onclick="addToCart('${p.id}'); switchTab('pills-transaksi-tab')">
+                                    Pilih
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function switchTab(tabId) {
+            const tabEl = document.getElementById(tabId);
+            if (tabEl) bootstrap.Tab.getOrCreateInstance(tabEl).show();
+        }
+
+        // PENCARIAN & KERANJANG TRANSAKSI
         const productSearchInput = document.getElementById('productSearch');
         if (productSearchInput) {
             productSearchInput.oninput = (e) => {
                 const val = e.target.value.toLowerCase();
                 const resultsDiv = document.getElementById('searchResults');
-                
-                if (!resultsDiv) return;
+                if (val.length < 1) { resultsDiv.classList.add('hidden'); return; }
 
-                if (val.length < 1) {
-                    resultsDiv.classList.add('hidden');
-                    return;
-                }
-
-                const filtered = catalog.filter(p => {
-                    const nama = (p.nama || p.name || "").toLowerCase();
-                    return nama.includes(val);
-                });
+                const filtered = catalog.filter(p => (p.nama || p.name || "").toLowerCase().includes(val));
+                resultsDiv.classList.remove('hidden');
                 
                 if (filtered.length > 0) {
-                    resultsDiv.classList.remove('hidden');
-                    resultsDiv.innerHTML = filtered.map(p => {
-                        const imgSrc = p.image ? p.image.split(',')[0] : "https://via.placeholder.com/50";
-                        const namaProd = p.nama || p.name || "Tanpa Nama";
-                        const hargaProd = p.harga || 0;
-                        return `
-                            <div class="search-result-item d-flex align-items-center gap-3" onclick="addToCart('${p.id}')">
-                                <img src="${imgSrc}" class="img-thumb" onerror="this.src='https://via.placeholder.com/50'">
-                                <div>
-                                    <div class="fw-bold">${namaProd}</div>
-                                    <div class="small text-muted">Rp${parseInt(hargaProd).toLocaleString()}</div>
-                                </div>
-                            </div>
-                        `;
-                    }).join('');
+                    resultsDiv.innerHTML = filtered.map(p => `
+                        <div class="search-result-item d-flex align-items-center gap-3" onclick="addToCart('${p.id}')">
+                            <img src="${p.image ? p.image.split(',')[0] : ''}" class="img-thumb" onerror="this.src='https://via.placeholder.com/50'">
+                            <div><div class="fw-bold">${p.nama || p.name}</div><div class="small text-muted">Rp${parseInt(p.harga).toLocaleString()}</div></div>
+                        </div>
+                    `).join('');
                 } else {
-                    resultsDiv.classList.remove('hidden');
                     resultsDiv.innerHTML = '<div class="p-3 text-muted small">Produk tidak ditemukan</div>';
                 }
             };
         }
 
-        // Klik di luar hasil pencarian untuk menutup
-        document.addEventListener('click', (e) => {
-            const resultsDiv = document.getElementById('searchResults');
-            const searchInput = document.getElementById('productSearch');
-            if (resultsDiv && searchInput && !resultsDiv.contains(e.target) && e.target !== searchInput) {
-                resultsDiv.classList.add('hidden');
-            }
-        });
-
         function addToCart(id) {
             const product = catalog.find(p => String(p.id) === String(id));
-            if (!product) return;
-
-            // Cek jika sudah ada di list
-            if (cart.find(c => String(c.id) === String(id))) {
-                alert("Produk sudah ada di daftar!");
-                return;
-            }
-
+            if (!product || cart.find(c => String(c.id) === String(id))) return;
             cart.push({ ...product, qty: 1 });
-            
-            const searchInput = document.getElementById('productSearch');
-            const resultsDiv = document.getElementById('searchResults');
-            if (searchInput) searchInput.value = '';
-            if (resultsDiv) resultsDiv.classList.add('hidden');
-            
             renderCart();
+            const resultsDiv = document.getElementById('searchResults');
+            if (resultsDiv) resultsDiv.classList.add('hidden');
+            if (productSearchInput) productSearchInput.value = '';
         }
 
         function removeFromCart(id) {
@@ -329,90 +506,93 @@
             renderCart();
         }
 
-        function updateQty(id, val) {
-            const item = cart.find(c => String(c.id) === String(id));
-            if (item) item.qty = Math.max(1, parseInt(val) || 1);
-        }
-
         function renderCart() {
             const list = document.getElementById('transactionList');
-            const empty = document.getElementById('emptyMsg');
             const btn = document.getElementById('btnSubmitStock');
-
             if (!list) return;
 
             if (cart.length === 0) {
-                list.innerHTML = '<p class="text-center text-muted small py-4" id="emptyMsg">Belum ada produk yang dipilih.</p>';
+                list.innerHTML = '<p class="text-center text-muted small py-4">Belum ada produk yang dipilih.</p>';
                 if (btn) btn.disabled = true;
                 return;
             }
 
             if (btn) btn.disabled = false;
-            
-            list.innerHTML = cart.map(item => {
-                const imgSrc = item.image ? item.image.split(',')[0] : "https://via.placeholder.com/50";
-                const namaProd = item.nama || item.name || "Tanpa Nama";
-                return `
-                    <div class="transaction-item d-flex align-items-center gap-3">
-                        <img src="${imgSrc}" class="img-thumb" onerror="this.src='https://via.placeholder.com/50'">
-                        <div class="flex-grow-1">
-                            <div class="fw-bold small">${namaProd}</div>
-                            <div class="text-muted" style="font-size:10px">ID: ${item.id}</div>
-                        </div>
-                        <div style="width: 80px;">
-                            <input type="number" class="form-control form-control-sm" value="${item.qty}" onchange="updateQty('${item.id}', this.value)">
-                        </div>
-                        <button class="btn btn-sm text-danger" onclick="removeFromCart('${item.id}')">
-                            <i data-lucide="trash-2" size="18"></i>
-                        </button>
+            list.innerHTML = cart.map(item => `
+                <div class="transaction-item d-flex align-items-center gap-3">
+                    <img src="${item.image ? item.image.split(',')[0] : ''}" class="img-thumb" onerror="this.src='https://via.placeholder.com/50'">
+                    <div class="flex-grow-1">
+                        <div class="fw-bold small">${item.nama || item.name}</div>
+                        <div class="text-muted" style="font-size:10px">ID: ${item.id}</div>
                     </div>
-                `;
-            }).join('');
-            
+                    <div style="width: 80px;">
+                        <input type="number" class="form-control form-control-sm" value="${item.qty}" onchange="updateQty('${item.id}', this.value)">
+                    </div>
+                    <button class="btn btn-sm text-danger" onclick="removeFromCart('${item.id}')"><i data-lucide="trash-2" size="18"></i></button>
+                </div>
+            `).join('');
             lucide.createIcons();
         }
 
+        function updateQty(id, val) {
+            const item = cart.find(c => String(c.id) === String(id));
+            if (item) item.qty = Math.max(1, parseInt(val) || 1);
+        }
+
+        // SIMPAN TRANSAKSI
         async function submitAllTransactions() {
             const date = document.getElementById('transDate').value;
             const ref = document.getElementById('transRef').value;
-            
             const loader = document.getElementById('loader');
-            const loaderText = document.getElementById('loaderText');
             
-            if (loaderText) loaderText.innerText = "Mengirim data ke Spreadsheet...";
             if (loader) loader.style.display = 'flex';
 
-            const transactions = cart.map(item => ({
+            const logs = cart.map(item => ({
                 tanggal: date,
                 referensi: ref,
-                id_produk: item.id,
-                nama_produk: item.nama || item.name,
+                nama: item.nama || item.name,
                 qty: item.qty,
                 tipe: currentType
             }));
 
-            // Simulasi pengiriman (Hubungkan ke Apps Script di sini)
-            console.log("Payload Transaksi:", transactions);
+            historyLogs = [...logs, ...historyLogs];
 
             setTimeout(() => {
-                alert(`Berhasil! ${transactions.length} item telah dicatat sebagai BARANG ${currentType === 'IN' ? 'MASUK' : 'KELUAR'}.`);
+                alert("Transaksi Berhasil Dicatat!");
                 cart = [];
                 renderCart();
-                const refInput = document.getElementById('transRef');
-                if (refInput) refInput.value = '';
+                if (document.getElementById('transRef')) document.getElementById('transRef').value = '';
                 if (loader) loader.style.display = 'none';
-            }, 1500);
+                renderHistoryTable();
+            }, 1000);
         }
 
-        // INPUT PRODUK BARU
+        function renderHistoryTable() {
+            const tbody = document.getElementById('historyTableBody');
+            if (!tbody) return;
+
+            if (historyLogs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4">Belum ada riwayat transaksi.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = historyLogs.map(h => `
+                <tr>
+                    <td class="small">${h.tanggal}</td>
+                    <td><span class="badge ${h.tipe === 'IN' ? 'badge-in' : 'badge-out'}">${h.tipe === 'IN' ? 'MASUK' : 'KELUAR'}</span></td>
+                    <td class="fw-bold">${h.nama}</td>
+                    <td>${h.qty}</td>
+                    <td class="text-muted small">${h.referensi || '-'}</td>
+                </tr>
+            `).join('');
+        }
+
+        // DAFTAR PRODUK BARU
         const productForm = document.getElementById('productForm');
         if (productForm) {
             productForm.onsubmit = async (e) => {
                 e.preventDefault();
                 const loader = document.getElementById('loader');
-                const loaderText = document.getElementById('loaderText');
-                
-                if (loaderText) loaderText.innerText = "Mendaftarkan Produk...";
                 if (loader) loader.style.display = 'flex';
 
                 const fileInput = document.getElementById('newImage');
@@ -439,9 +619,10 @@
                     const { error } = await _supabase.from('products').insert([payload]);
                     if (error) throw error;
 
-                    alert("Produk baru berhasil ditambahkan ke katalog!");
+                    alert("Produk baru berhasil didaftarkan!");
                     productForm.reset();
-                    await fetchCatalog(); // Refresh lokal
+                    await fetchCatalog();
+                    switchTab('pills-stok-tab');
                 } catch (err) {
                     alert("Gagal: " + err.message);
                 } finally {
@@ -449,6 +630,14 @@
                 }
             };
         }
+
+        document.addEventListener('click', (e) => {
+            const resultsDiv = document.getElementById('searchResults');
+            const searchInput = document.getElementById('productSearch');
+            if (resultsDiv && searchInput && !resultsDiv.contains(e.target) && e.target !== searchInput) {
+                resultsDiv.classList.add('hidden');
+            }
+        });
     </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
