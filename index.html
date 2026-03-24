@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Muflih Print - Inventory System</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --success: #10b981;
+            --danger: #ef4444;
+            --bg: #f1f5f9;
+        }
+        body { 
+            background-color: var(--bg); 
+            font-family: 'Inter', sans-serif;
+            color: #1e293b;
+        }
+        .nav-pills .nav-link {
+            border-radius: 12px;
+            font-weight: 600;
+            color: #64748b;
+            padding: 12px 20px;
+        }
+        .nav-pills .nav-link.active {
+            background-color: var(--primary);
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        }
+        .card-custom {
+            background: white;
+            border-radius: 20px;
+            border: none;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+        .search-result-item {
+            cursor: pointer;
+            transition: background 0.2s;
+            border-radius: 10px;
+            padding: 10px;
+        }
+        .search-result-item:hover {
+            background: #f8fafc;
+        }
+        .transaction-item {
+            border-bottom: 1px solid #e2e8f0;
+            padding: 15px 0;
+        }
+        .transaction-item:last-child { border-bottom: none; }
+        
+        .img-thumb {
+            width: 50px;
+            height: 50px;
+            object-fit: cover;
+            border-radius: 8px;
+            background: #f1f5f9;
+        }
+
+        .type-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .type-btn {
+            flex: 1;
+            padding: 12px;
+            border-radius: 12px;
+            border: 2px solid #e2e8f0;
+            background: white;
+            font-weight: 700;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .type-btn.active-in { border-color: var(--success); color: var(--success); background: #f0fdf4; }
+        .type-btn.active-out { border-color: var(--danger); color: var(--danger); background: #fef2f2; }
+
+        .loading-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.8);
+            z-index: 9999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        .hidden { display: none !important; }
+        
+        #searchResults {
+            position: absolute;
+            width: 100%;
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 100;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loader" class="loading-screen">
+        <div class="spinner-border text-primary mb-2"></div>
+        <span class="fw-bold" id="loaderText">Memproses...</span>
+    </div>
+
+    <div class="container py-4">
+        <header class="text-center mb-4">
+            <h2 class="fw-800 text-primary">MUFLIH PRINT</h2>
+            <p class="text-muted">Inventory & Stock Management</p>
+        </header>
+
+        <ul class="nav nav-pills mb-4 justify-content-center" id="pills-tab" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" id="pills-transaksi-tab" data-bs-toggle="pill" data-bs-target="#pills-transaksi">
+                    <i data-lucide="arrow-left-right" class="me-2" size="18"></i>Transaksi Stok
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" id="pills-katalog-tab" data-bs-toggle="pill" data-bs-target="#pills-katalog">
+                    <i data-lucide="plus-circle" class="me-2" size="18"></i>Input Data Baru
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="pills-tabContent">
+            
+            <!-- TAB 1: TRANSAKSI STOK -->
+            <div class="tab-pane fade show active" id="pills-transaksi">
+                <div class="row g-4 justify-content-center">
+                    <div class="col-lg-8">
+                        <div class="card card-custom p-4">
+                            <h5 class="fw-bold mb-4">Input Barang Masuk / Keluar</h5>
+                            
+                            <div class="type-selector">
+                                <div id="btnIn" class="type-btn active-in" onclick="changeType('IN')">BARANG MASUK</div>
+                                <div id="btnOut" class="type-btn" onclick="changeType('OUT')">BARANG KELUAR</div>
+                            </div>
+
+                            <div class="position-relative mb-4">
+                                <label class="form-label small fw-bold text-muted">CARI PRODUK</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white border-end-0"><i data-lucide="search" size="18"></i></span>
+                                    <input type="text" id="productSearch" class="form-control border-start-0" placeholder="Ketik nama produk...">
+                                </div>
+                                <div id="searchResults" class="hidden"></div>
+                            </div>
+
+                            <div id="transactionList" class="mb-4">
+                                <p class="text-center text-muted small py-4" id="emptyMsg">Belum ada produk yang dipilih.</p>
+                                <!-- Item Transaksi Muncul Di Sini -->
+                            </div>
+
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold text-muted">TANGGAL TRANSAKSI</label>
+                                    <input type="date" id="transDate" class="form-control">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold text-muted">REFERENSI / CATATAN</label>
+                                    <input type="text" id="transRef" class="form-control" placeholder="No. Invoice / Keterangan">
+                                </div>
+                            </div>
+
+                            <button id="btnSubmitStock" class="btn btn-primary w-100 py-3 fw-bold" disabled onclick="submitAllTransactions()">
+                                KIRIM KE SPREADSHEET
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: INPUT DATA BARU -->
+            <div class="tab-pane fade" id="pills-katalog">
+                <div class="row justify-content-center">
+                    <div class="col-lg-6">
+                        <div class="card card-custom p-4">
+                            <h5 class="fw-bold mb-4">Daftarkan Produk Baru</h5>
+                            <form id="productForm">
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-muted">NAMA PRODUK</label>
+                                    <input type="text" id="newName" class="form-control" placeholder="Contoh: Banner 2x1 meter" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-muted">KATEGORI</label>
+                                    <select id="newCat" class="form-select">
+                                        <option value="Basic">Basic</option>
+                                        <option value="Premium">Premium</option>
+                                        <option value="Eksklusif">Eksklusif</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-muted">HARGA SATUAN (RP)</label>
+                                    <input type="number" id="newPrice" class="form-control" required>
+                                </div>
+                                <div class="mb-4">
+                                    <label class="form-label small fw-bold text-muted">UPLOAD GAMBAR</label>
+                                    <input type="file" id="newImage" class="form-control" accept="image/*">
+                                </div>
+                                <button type="submit" class="btn btn-success w-100 py-3 fw-bold">SIMPAN KE KATALOG</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Inisialisasi Supabase
+        const SUPABASE_URL = "https://zqxeoveanevsvynptckm.supabase.co";
+        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxeGVvdmVhbmV2c3Z5bnB0Y2ttIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyNzUzODEsImV4cCI6MjA4OTg1MTM4MX0.eeIaytpW1wtWPJc2FbhufkDkhONUt9yypTZU4dTVmsM";
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        
+        const CLOUD_NAME = "dqncj2lg2"; 
+        const UPLOAD_PRESET = "katalogdanstok"; 
+
+        let catalog = [];
+        let cart = [];
+        let currentType = 'IN';
+
+        window.onload = () => {
+            fetchCatalog();
+            const dateInput = document.getElementById('transDate');
+            if (dateInput) dateInput.valueAsDate = new Date();
+            lucide.createIcons();
+        };
+
+        async function fetchCatalog() {
+            try {
+                const { data, error } = await _supabase.from('products').select('*').order('nama');
+                if (error) throw error;
+                catalog = data || [];
+                console.log("Katalog berhasil dimuat:", catalog.length, "item");
+            } catch (err) {
+                console.error("Gagal memuat katalog:", err.message);
+            }
+        }
+
+        function changeType(type) {
+            currentType = type;
+            const btnIn = document.getElementById('btnIn');
+            const btnOut = document.getElementById('btnOut');
+            if (btnIn) btnIn.className = `type-btn ${type === 'IN' ? 'active-in' : ''}`;
+            if (btnOut) btnOut.className = `type-btn ${type === 'OUT' ? 'active-out' : ''}`;
+        }
+
+        // PENCARIAN PRODUK
+        const productSearchInput = document.getElementById('productSearch');
+        if (productSearchInput) {
+            productSearchInput.oninput = (e) => {
+                const val = e.target.value.toLowerCase();
+                const resultsDiv = document.getElementById('searchResults');
+                
+                if (!resultsDiv) return;
+
+                if (val.length < 1) {
+                    resultsDiv.classList.add('hidden');
+                    return;
+                }
+
+                const filtered = catalog.filter(p => {
+                    const nama = (p.nama || p.name || "").toLowerCase();
+                    return nama.includes(val);
+                });
+                
+                if (filtered.length > 0) {
+                    resultsDiv.classList.remove('hidden');
+                    resultsDiv.innerHTML = filtered.map(p => {
+                        const imgSrc = p.image ? p.image.split(',')[0] : "https://via.placeholder.com/50";
+                        const namaProd = p.nama || p.name || "Tanpa Nama";
+                        const hargaProd = p.harga || 0;
+                        return `
+                            <div class="search-result-item d-flex align-items-center gap-3" onclick="addToCart('${p.id}')">
+                                <img src="${imgSrc}" class="img-thumb" onerror="this.src='https://via.placeholder.com/50'">
+                                <div>
+                                    <div class="fw-bold">${namaProd}</div>
+                                    <div class="small text-muted">Rp${parseInt(hargaProd).toLocaleString()}</div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    resultsDiv.classList.remove('hidden');
+                    resultsDiv.innerHTML = '<div class="p-3 text-muted small">Produk tidak ditemukan</div>';
+                }
+            };
+        }
+
+        // Klik di luar hasil pencarian untuk menutup
+        document.addEventListener('click', (e) => {
+            const resultsDiv = document.getElementById('searchResults');
+            const searchInput = document.getElementById('productSearch');
+            if (resultsDiv && searchInput && !resultsDiv.contains(e.target) && e.target !== searchInput) {
+                resultsDiv.classList.add('hidden');
+            }
+        });
+
+        function addToCart(id) {
+            const product = catalog.find(p => String(p.id) === String(id));
+            if (!product) return;
+
+            // Cek jika sudah ada di list
+            if (cart.find(c => String(c.id) === String(id))) {
+                alert("Produk sudah ada di daftar!");
+                return;
+            }
+
+            cart.push({ ...product, qty: 1 });
+            
+            const searchInput = document.getElementById('productSearch');
+            const resultsDiv = document.getElementById('searchResults');
+            if (searchInput) searchInput.value = '';
+            if (resultsDiv) resultsDiv.classList.add('hidden');
+            
+            renderCart();
+        }
+
+        function removeFromCart(id) {
+            cart = cart.filter(c => String(c.id) !== String(id));
+            renderCart();
+        }
+
+        function updateQty(id, val) {
+            const item = cart.find(c => String(c.id) === String(id));
+            if (item) item.qty = Math.max(1, parseInt(val) || 1);
+        }
+
+        function renderCart() {
+            const list = document.getElementById('transactionList');
+            const empty = document.getElementById('emptyMsg');
+            const btn = document.getElementById('btnSubmitStock');
+
+            if (!list) return;
+
+            if (cart.length === 0) {
+                list.innerHTML = '<p class="text-center text-muted small py-4" id="emptyMsg">Belum ada produk yang dipilih.</p>';
+                if (btn) btn.disabled = true;
+                return;
+            }
+
+            if (btn) btn.disabled = false;
+            
+            list.innerHTML = cart.map(item => {
+                const imgSrc = item.image ? item.image.split(',')[0] : "https://via.placeholder.com/50";
+                const namaProd = item.nama || item.name || "Tanpa Nama";
+                return `
+                    <div class="transaction-item d-flex align-items-center gap-3">
+                        <img src="${imgSrc}" class="img-thumb" onerror="this.src='https://via.placeholder.com/50'">
+                        <div class="flex-grow-1">
+                            <div class="fw-bold small">${namaProd}</div>
+                            <div class="text-muted" style="font-size:10px">ID: ${item.id}</div>
+                        </div>
+                        <div style="width: 80px;">
+                            <input type="number" class="form-control form-control-sm" value="${item.qty}" onchange="updateQty('${item.id}', this.value)">
+                        </div>
+                        <button class="btn btn-sm text-danger" onclick="removeFromCart('${item.id}')">
+                            <i data-lucide="trash-2" size="18"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+            
+            lucide.createIcons();
+        }
+
+        async function submitAllTransactions() {
+            const date = document.getElementById('transDate').value;
+            const ref = document.getElementById('transRef').value;
+            
+            const loader = document.getElementById('loader');
+            const loaderText = document.getElementById('loaderText');
+            
+            if (loaderText) loaderText.innerText = "Mengirim data ke Spreadsheet...";
+            if (loader) loader.style.display = 'flex';
+
+            const transactions = cart.map(item => ({
+                tanggal: date,
+                referensi: ref,
+                id_produk: item.id,
+                nama_produk: item.nama || item.name,
+                qty: item.qty,
+                tipe: currentType
+            }));
+
+            // Simulasi pengiriman (Hubungkan ke Apps Script di sini)
+            console.log("Payload Transaksi:", transactions);
+
+            setTimeout(() => {
+                alert(`Berhasil! ${transactions.length} item telah dicatat sebagai BARANG ${currentType === 'IN' ? 'MASUK' : 'KELUAR'}.`);
+                cart = [];
+                renderCart();
+                const refInput = document.getElementById('transRef');
+                if (refInput) refInput.value = '';
+                if (loader) loader.style.display = 'none';
+            }, 1500);
+        }
+
+        // INPUT PRODUK BARU
+        const productForm = document.getElementById('productForm');
+        if (productForm) {
+            productForm.onsubmit = async (e) => {
+                e.preventDefault();
+                const loader = document.getElementById('loader');
+                const loaderText = document.getElementById('loaderText');
+                
+                if (loaderText) loaderText.innerText = "Mendaftarkan Produk...";
+                if (loader) loader.style.display = 'flex';
+
+                const fileInput = document.getElementById('newImage');
+                const file = fileInput ? fileInput.files[0] : null;
+                let imageUrl = "https://via.placeholder.com/300?text=No+Image";
+
+                try {
+                    if (file) {
+                        const formData = new FormData();
+                        formData.append('file', file);
+                        formData.append('upload_preset', UPLOAD_PRESET);
+                        const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, { method: 'POST', body: formData });
+                        const d = await res.json();
+                        if (d.secure_url) imageUrl = d.secure_url;
+                    }
+
+                    const payload = {
+                        nama: document.getElementById('newName').value,
+                        kategori: document.getElementById('newCat').value,
+                        harga: Number(document.getElementById('newPrice').value),
+                        image: imageUrl
+                    };
+
+                    const { error } = await _supabase.from('products').insert([payload]);
+                    if (error) throw error;
+
+                    alert("Produk baru berhasil ditambahkan ke katalog!");
+                    productForm.reset();
+                    await fetchCatalog(); // Refresh lokal
+                } catch (err) {
+                    alert("Gagal: " + err.message);
+                } finally {
+                    if (loader) loader.style.display = 'none';
+                }
+            };
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
